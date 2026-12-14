@@ -1,0 +1,17 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+data/
+server.js
+.netlify/
+tmp/
+bun.lock
+bun.lockb
+*.db
+*.db-shm
+*.db-wal

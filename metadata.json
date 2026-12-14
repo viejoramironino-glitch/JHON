@@ -1,0 +1,8 @@
+{
+  "name": " GlobalStream TV",
+  "description": "Access premium and open-signal international channels with secure user management and an intuitive administrator control panel.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

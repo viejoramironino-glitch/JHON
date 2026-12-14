@@ -1,0 +1,833 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedAuth() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdminEmail() {
+      return isVerifiedAuth() && request.auth.token.email == 'viejoramironino@gmail.com';
+    }
+
+    function isAdmin() {
+      return isVerifiedAuth() && (
+        isBootstrappedAdminEmail() ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isActiveReseller() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/revendedores/$(request.auth.uid))
+        && get(/databases/$(database)/documents/revendedores/$(request.auth.uid)).data.activo == true;
+    }
+
+    function isValidStringList(arr, maxLen) {
+      return arr is list
+        && arr.size() <= maxLen
+        && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isValidUserPreference(data) {
+      return data.keys().hasAll(['uid', 'preferredCountry', 'preferredQuality', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'preferredCountry', 'preferredQuality', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.preferredCountry is string && data.preferredCountry.size() == 2
+        && data.preferredCountry.matches('^[A-Z]{2}$')
+        && data.preferredQuality in ['auto', '1080p', '720p']
+        && data.updatedAt == request.time;
+    }
+
+    function isValidAppUser(data) {
+      return data.keys().hasAll([
+          'uid', 'email', 'recoveryEmail', 'name', 'authProvider', 'role',
+          'serviceEnabled', 'adultEnabled', 'superPremiumEnabled', 'planTier',
+          'requestedPackages', 'loadedPackageIds', 'assignedChannelIds',
+          'assignedCountryCodes', 'assignedGenres', 'allCatalogAssigned',
+          'favoriteChannelIds', 'hasPin', 'isDemo', 'resellerCredits',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'email', 'recoveryEmail', 'name', 'authProvider', 'role',
+          'serviceEnabled', 'adultEnabled', 'superPremiumEnabled', 'planTier',
+          'requestedPlan', 'requestedPackages', 'loadedPackageIds', 'assignedChannelIds',
+          'assignedCountryCodes', 'assignedGenres', 'allCatalogAssigned',
+          'favoriteChannelIds', 'iptvCode', 'iptvKey', 'adultPin', 'hasPin', 'isDemo',
+          'demoExpiresAt', 'demoDeviceType', 'demoBrand', 'demoApp', 'resellerSlug',
+          'resellerCredits', 'createdByResellerId', 'serviceExpiresAt',
+          'accountDeviceScope', 'lastLoginAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.recoveryEmail is string && data.recoveryEmail.size() >= 3 && data.recoveryEmail.size() <= 254
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.authProvider in ['email', 'google', 'both']
+        && data.role in ['admin', 'reseller', 'user']
+        && data.serviceEnabled is bool
+        && data.adultEnabled is bool
+        && data.superPremiumEnabled is bool
+        && data.planTier in ['basico', 'estandar', 'full_futbol', 'vip_total']
+        && (!('requestedPlan' in data) || (data.requestedPlan is string && data.requestedPlan.size() <= 32))
+        && isValidStringList(data.requestedPackages, 20)
+        && isValidStringList(data.loadedPackageIds, 20)
+        && isValidStringList(data.assignedChannelIds, 500)
+        && isValidStringList(data.assignedCountryCodes, 60)
+        && isValidStringList(data.assignedGenres, 40)
+        && data.allCatalogAssigned is bool
+        && isValidStringList(data.favoriteChannelIds, 200)
+        && (!('iptvCode' in data) || (data.iptvCode is string && data.iptvCode.size() <= 64))
+        && (!('iptvKey' in data) || (data.iptvKey is string && data.iptvKey.size() <= 64))
+        && (!('adultPin' in data) || (data.adultPin is string && data.adultPin.size() <= 16))
+        && data.hasPin is bool
+        && data.isDemo is bool
+        && (!('demoExpiresAt' in data) || (data.demoExpiresAt is string && data.demoExpiresAt.size() <= 64))
+        && (!('demoDeviceType' in data) || (data.demoDeviceType is string && data.demoDeviceType.size() <= 32))
+        && (!('demoBrand' in data) || (data.demoBrand is string && data.demoBrand.size() <= 120))
+        && (!('demoApp' in data) || (data.demoApp is string && data.demoApp.size() <= 120))
+        && (!('resellerSlug' in data) || (data.resellerSlug is string && data.resellerSlug.size() <= 80))
+        && data.resellerCredits is int && data.resellerCredits >= 0 && data.resellerCredits <= 1000000
+        && (!('createdByResellerId' in data) || (data.createdByResellerId is string && data.createdByResellerId.size() <= 128))
+        && (!('serviceExpiresAt' in data) || (data.serviceExpiresAt is string && data.serviceExpiresAt.size() <= 64))
+        && (!('accountDeviceScope' in data) || (data.accountDeviceScope is string && data.accountDeviceScope.size() <= 32))
+        && (!('lastLoginAt' in data) || (data.lastLoginAt is string && data.lastLoginAt.size() <= 64))
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidResellerPanel(data) {
+      return data.keys().hasAll([
+          'id', 'adminUid', 'email', 'name', 'passwordHash',
+          'resellerSlug', 'resellerCredits', 'serviceEnabled',
+          'iptvCode', 'iptvKey', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'adminUid', 'email', 'name', 'passwordHash',
+          'resellerSlug', 'resellerCredits', 'serviceEnabled',
+          'iptvCode', 'iptvKey', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.adminUid)
+        && data.adminUid == request.auth.uid
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.passwordHash is string && data.passwordHash.size() >= 16 && data.passwordHash.size() <= 256
+        && data.resellerSlug is string && data.resellerSlug.size() >= 3 && data.resellerSlug.size() <= 80
+        && data.resellerSlug.matches('^[a-z0-9\\-]+$')
+        && data.resellerCredits is int && data.resellerCredits >= 0 && data.resellerCredits <= 1000000
+        && data.serviceEnabled is bool
+        && data.iptvCode is string && data.iptvCode.size() >= 2 && data.iptvCode.size() <= 64
+        && data.iptvKey is string && data.iptvKey.size() >= 2 && data.iptvKey.size() <= 64
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidRevendedor(data) {
+      return data.keys().hasAll([
+          'uid', 'adminUid', 'nombre', 'correo', 'creditos',
+          'demosHoy', 'activo', 'esAdmin', 'resellerSlug', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'adminUid', 'nombre', 'correo', 'creditos',
+          'demosHoy', 'activo', 'esAdmin', 'resellerSlug', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && isValidId(data.adminUid)
+        && data.nombre is string && data.nombre.size() >= 1 && data.nombre.size() <= 120
+        && data.correo is string && data.correo.size() >= 5 && data.correo.size() <= 254
+        && data.creditos is int && data.creditos >= 0 && data.creditos <= 1000000
+        && data.demosHoy is int && data.demosHoy >= 0 && data.demosHoy <= 10000
+        && data.activo is bool
+        && data.esAdmin is bool
+        && data.resellerSlug is string && data.resellerSlug.size() >= 3 && data.resellerSlug.size() <= 80
+        && data.resellerSlug.matches('^[a-z0-9\\-]+$')
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidClienteIptv(data) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'usuario', 'token', 'paquete',
+          'activo', 'venceEn', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'usuario', 'token', 'paquete',
+          'adultEnabled', 'aliasUsuarios', 'activo', 'venceEn', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && data.usuario is string && data.usuario.size() >= 1 && data.usuario.size() <= 80
+        && data.token is string && data.token.size() >= 4 && data.token.size() <= 128
+        && data.token.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.paquete in ['Standar', 'Clasico', 'Premium', 'Premiun', 'Basico', 'Full', 'Deportes']
+        && (!('adultEnabled' in data) || data.adultEnabled is bool)
+        && (!('aliasUsuarios' in data) || isValidStringList(data.aliasUsuarios, 10))
+        && data.activo is bool
+        && data.venceEn is timestamp
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidM3uToken(data) {
+      return data.keys().hasAll([
+          'token', 'ownerUid', 'usuario', 'paquete', 'activo', 'venceEn', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'token', 'ownerUid', 'clienteId', 'usuario', 'aliasUsuarios', 'paquete', 'adultEnabled', 'activo', 'venceEn',
+          'assignedChannelIds', 'assignedCountryCodes', 'assignedGenres', 'allCatalogAssigned', 'updatedAt'
+        ])
+        && isValidId(data.token)
+        && isValidId(data.ownerUid)
+        && (!('clienteId' in data) || isValidId(data.clienteId))
+        && data.usuario is string && data.usuario.size() >= 1 && data.usuario.size() <= 80
+        && (!('aliasUsuarios' in data) || isValidStringList(data.aliasUsuarios, 10))
+        && data.paquete in ['Standar', 'Clasico', 'Premium', 'Premiun', 'Basico', 'Full', 'Deportes']
+        && (!('adultEnabled' in data) || data.adultEnabled is bool)
+        && data.activo is bool
+        && data.venceEn is timestamp
+        && (!('assignedChannelIds' in data) || isValidStringList(data.assignedChannelIds, 500))
+        && (!('assignedCountryCodes' in data) || isValidStringList(data.assignedCountryCodes, 60))
+        && (!('assignedGenres' in data) || isValidStringList(data.assignedGenres, 40))
+        && (!('allCatalogAssigned' in data) || data.allCatalogAssigned is bool)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPaquete(data) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'nombre', 'activo', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'ownerName', 'resellerSlug', 'nombre', 'descripcion',
+          'precio', 'dias', 'paqueteBase', 'creditos', 'canales', 'activo', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && (data.ownerUid == request.auth.uid || isAdmin())
+        && (!('ownerName' in data) || (data.ownerName is string && data.ownerName.size() <= 120))
+        && (!('resellerSlug' in data) || (data.resellerSlug is string && data.resellerSlug.size() <= 80))
+        && data.nombre is string && data.nombre.size() >= 1 && data.nombre.size() <= 120
+        && (!('descripcion' in data) || (data.descripcion is string && data.descripcion.size() <= 500))
+        && (!('precio' in data) || (data.precio is number && data.precio >= 0 && data.precio <= 1000000))
+        && (!('dias' in data) || (data.dias is int && data.dias >= 1 && data.dias <= 3650))
+        && (!('paqueteBase' in data) || data.paqueteBase in ['Standar', 'Clasico', 'Premium', 'Premiun', 'Basico', 'Full', 'Deportes'])
+        && (!('creditos' in data) || (data.creditos is int && data.creditos >= 0 && data.creditos <= 1000000))
+        && (!('canales' in data) || isValidStringList(data.canales, 500))
+        && data.activo is bool
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidIptvDevice(data) {
+      return data.keys().hasAll([
+          'id', 'userId', 'ownerUid', 'deviceName', 'brand', 'appName', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'ownerUid', 'deviceName', 'brand', 'appName',
+          'deviceIdentifier', 'filterGenre', 'filterCountry', 'lastSyncAt', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.userId)
+        && isValidId(data.ownerUid)
+        && data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 120
+        && data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 120
+        && data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 120
+        && (!('deviceIdentifier' in data) || (data.deviceIdentifier is string && data.deviceIdentifier.size() <= 128))
+        && (!('filterGenre' in data) || (data.filterGenre is string && data.filterGenre.size() <= 80))
+        && (!('filterCountry' in data) || (data.filterCountry is string && data.filterCountry.size() <= 16))
+        && (!('lastSyncAt' in data) || (data.lastSyncAt is string && data.lastSyncAt.size() <= 64))
+        && data.status is string && data.status.size() >= 1 && data.status.size() <= 64
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidSupportTicket(data) {
+      return data.keys().hasAll([
+          'id', 'userId', 'userName', 'userEmail', 'channelName', 'issueType', 'description',
+          'status', 'adminNote', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'userName', 'userEmail', 'channelId', 'channelName', 'issueType', 'description',
+          'status', 'adminNote', 'resolvedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.userId)
+        && data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 120
+        && data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 254
+        && (!('channelId' in data) || (data.channelId is string && data.channelId.size() <= 128))
+        && data.channelName is string && data.channelName.size() >= 1 && data.channelName.size() <= 160
+        && data.issueType is string && data.issueType.size() >= 1 && data.issueType.size() <= 80
+        && data.description is string && data.description.size() <= 1000
+        && data.status in ['open', 'resolved']
+        && data.adminNote is string && data.adminNote.size() <= 500
+        && (!('resolvedAt' in data) || (data.resolvedAt is string && data.resolvedAt.size() <= 64))
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidCustomChannel(data) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'channelNumber', 'name', 'shortCode', 'countryCode',
+          'category', 'quality', 'currentProgram', 'nextProgram', 'accentColor',
+          'streamUrl', 'isActive', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'channelNumber', 'name', 'shortCode', 'countryCode',
+          'category', 'quality', 'currentProgram', 'nextProgram', 'accentColor',
+          'streamUrl', 'genre', 'language', 'mediaType', 'logoUrl', 'isActive', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && data.channelNumber is int && data.channelNumber >= 1 && data.channelNumber <= 999999
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && data.shortCode is string && data.shortCode.size() >= 1 && data.shortCode.size() <= 16
+        && data.countryCode is string && data.countryCode.size() >= 2 && data.countryCode.size() <= 8
+        && data.category in ['open', 'premium', 'football', 'mexican_movies', 'adult']
+        && data.quality in ['10K', '8K', '4K', 'FHD', 'HD', 'SD']
+        && data.currentProgram is string && data.currentProgram.size() <= 200
+        && data.nextProgram is string && data.nextProgram.size() <= 200
+        && data.accentColor is string && data.accentColor.size() <= 32
+        && data.streamUrl is string && data.streamUrl.size() <= 1000
+        && (!('genre' in data) || (data.genre is string && data.genre.size() <= 80))
+        && (!('language' in data) || (data.language is string && data.language.size() <= 80))
+        && (!('mediaType' in data) || data.mediaType in ['live', 'vod'])
+        && (!('logoUrl' in data) || (data.logoUrl is string && data.logoUrl.size() <= 500))
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidCanal(data) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'channelNumber', 'orden', 'name', 'nombre',
+          'shortCode', 'countryCode', 'pais', 'category', 'categoria',
+          'paquete', 'packageTier',
+          'quality', 'currentProgram', 'nextProgram', 'accentColor',
+          'streamUrl', 'url', 'genre', 'grupo', 'language', 'mediaType',
+          'logoUrl', 'logo', 'tvgId', 'isActive', 'activo', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && (!('channelNumber' in data) || (data.channelNumber is int && data.channelNumber >= 1 && data.channelNumber <= 999999))
+        && (!('orden' in data) || (data.orden is int && data.orden >= 1 && data.orden <= 999999))
+        && (!('name' in data) || (data.name is string && data.name.size() >= 1 && data.name.size() <= 160))
+        && (!('nombre' in data) || (data.nombre is string && data.nombre.size() >= 1 && data.nombre.size() <= 160))
+        && (!('shortCode' in data) || (data.shortCode is string && data.shortCode.size() >= 1 && data.shortCode.size() <= 16))
+        && (!('countryCode' in data) || (data.countryCode is string && data.countryCode.size() >= 2 && data.countryCode.size() <= 16))
+        && (!('pais' in data) || (data.pais is string && data.pais.size() >= 2 && data.pais.size() <= 16))
+        && (!('category' in data) || (data.category is string && data.category.size() <= 64))
+        && (!('categoria' in data) || (data.categoria is string && data.categoria.size() <= 64))
+        && (!('paquete' in data) || (data.paquete is string && data.paquete.size() <= 32))
+        && (!('packageTier' in data) || (data.packageTier is string && data.packageTier.size() <= 32))
+        && (!('quality' in data) || (data.quality is string && data.quality.size() <= 16))
+        && (!('currentProgram' in data) || (data.currentProgram is string && data.currentProgram.size() <= 200))
+        && (!('nextProgram' in data) || (data.nextProgram is string && data.nextProgram.size() <= 200))
+        && (!('accentColor' in data) || (data.accentColor is string && data.accentColor.size() <= 32))
+        && (!('streamUrl' in data) || (data.streamUrl is string && data.streamUrl.size() <= 1000))
+        && (!('url' in data) || (data.url is string && data.url.size() <= 1000))
+        && (!('genre' in data) || (data.genre is string && data.genre.size() <= 80))
+        && (!('grupo' in data) || (data.grupo is string && data.grupo.size() <= 80))
+        && (!('language' in data) || (data.language is string && data.language.size() <= 80))
+        && (!('mediaType' in data) || data.mediaType in ['live', 'vod'])
+        && (!('logoUrl' in data) || (data.logoUrl is string && data.logoUrl.size() <= 500))
+        && (!('logo' in data) || (data.logo is string && data.logo.size() <= 500))
+        && (!('tvgId' in data) || (data.tvgId is string && data.tvgId.size() <= 128))
+        && (!('isActive' in data) || data.isActive is bool)
+        && (!('activo' in data) || data.activo is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidResellerOrder(data) {
+      return data.keys().hasAll([
+          'id', 'resellerId', 'resellerName', 'resellerEmail', 'packId',
+          'baseCredits', 'bonusCredits', 'totalCredits', 'priceAmount',
+          'status', 'paymentNote', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'resellerId', 'resellerName', 'resellerEmail', 'packId',
+          'baseCredits', 'bonusCredits', 'totalCredits', 'priceAmount',
+          'status', 'paymentNote', 'approvedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.resellerId)
+        && data.resellerName is string && data.resellerName.size() >= 1 && data.resellerName.size() <= 120
+        && data.resellerEmail is string && data.resellerEmail.size() >= 3 && data.resellerEmail.size() <= 254
+        && data.packId is string && data.packId.size() >= 1 && data.packId.size() <= 64
+        && data.baseCredits is int && data.baseCredits >= 0 && data.baseCredits <= 1000000
+        && data.bonusCredits is int && data.bonusCredits >= 0 && data.bonusCredits <= 1000000
+        && data.totalCredits is int && data.totalCredits >= 1 && data.totalCredits <= 1000000
+        && data.priceAmount is number && data.priceAmount >= 0 && data.priceAmount <= 100000000
+        && data.status in ['pending', 'approved', 'rejected']
+        && data.paymentNote is string && data.paymentNote.size() <= 500
+        && (!('approvedAt' in data) || (data.approvedAt is string && data.approvedAt.size() <= 64))
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidResellerLedger(data) {
+      return data.keys().hasAll([
+          'id', 'resellerId', 'delta', 'balanceAfter', 'actionType', 'description', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'resellerId', 'delta', 'balanceAfter', 'actionType',
+          'targetUserId', 'targetUserEmail', 'description', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.resellerId)
+        && data.delta is int && data.delta >= -1000000 && data.delta <= 1000000
+        && data.balanceAfter is int && data.balanceAfter >= 0 && data.balanceAfter <= 1000000
+        && data.actionType is string && data.actionType.size() >= 1 && data.actionType.size() <= 64
+        && (!('targetUserId' in data) || (data.targetUserId is string && data.targetUserId.size() <= 128))
+        && (!('targetUserEmail' in data) || (data.targetUserEmail is string && data.targetUserEmail.size() <= 254))
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 300
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPluginConfig(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'pluginType', 'description', 'sourceUrl', 'enabled', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'pluginType', 'description', 'sourceUrl', 'enabled', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.pluginType in ['codec', 'audio_eq', 'proxy', 'm3u_importer', 'pip']
+        && data.description is string && data.description.size() <= 500
+        && data.sourceUrl is string && data.sourceUrl.size() <= 500
+        && data.enabled is bool
+        && data.updatedAt == request.time;
+    }
+
+    match /user_preferences/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isBootstrappedAdminEmail());
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserPreference(incoming());
+      allow update: if isValidId(userId)
+        && (isOwner(userId) || isAdmin())
+        && isValidUserPreference(incoming())
+        && incoming().uid == existing().uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['preferredCountry', 'preferredQuality', 'updatedAt']);
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (
+        isOwner(userId) ||
+        isAdmin() ||
+        (request.auth != null && request.auth.uid == userId) ||
+        (isActiveReseller() && (resource == null || existing().createdByResellerId == request.auth.uid))
+      );
+      allow list: if isBootstrappedAdminEmail()
+        || (isSignedIn() && resource.data.uid == request.auth.uid)
+        || (isActiveReseller() && resource.data.createdByResellerId == request.auth.uid);
+      allow create: if isValidId(userId)
+        && isValidAppUser(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && (
+          isAdmin() ||
+          (isActiveReseller()
+            && incoming().role == 'user'
+            && incoming().createdByResellerId == request.auth.uid) ||
+          (isOwner(userId)
+            && incoming().role == 'user'
+            && incoming().serviceEnabled == false
+            && incoming().adultEnabled == false
+            && incoming().superPremiumEnabled == false
+            && incoming().resellerCredits == 0)
+        );
+      allow update: if isValidId(userId)
+        && isValidAppUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin() ||
+          (isActiveReseller()
+            && existing().createdByResellerId == request.auth.uid
+            && incoming().role == 'user'
+            && incoming().createdByResellerId == existing().createdByResellerId
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'serviceEnabled', 'adultEnabled', 'superPremiumEnabled', 'planTier',
+              'loadedPackageIds', 'assignedChannelIds', 'assignedCountryCodes',
+              'assignedGenres', 'allCatalogAssigned', 'serviceExpiresAt',
+              'demoExpiresAt', 'accountDeviceScope', 'updatedAt'
+            ])) ||
+          (isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().serviceEnabled == existing().serviceEnabled
+            && incoming().adultEnabled == existing().adultEnabled
+            && incoming().superPremiumEnabled == existing().superPremiumEnabled
+            && incoming().resellerCredits == existing().resellerCredits
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'recoveryEmail', 'requestedPlan', 'requestedPackages',
+              'adultPin', 'hasPin', 'favoriteChannelIds', 'iptvKey', 'lastLoginAt', 'updatedAt'
+            ]))
+        );
+      allow delete: if isValidId(userId) && (
+        isAdmin() ||
+        (isActiveReseller() && existing().createdByResellerId == request.auth.uid)
+      );
+    }
+
+    match /reseller_panels/{resellerId} {
+      allow get: if isValidId(resellerId)
+        && isSignedIn()
+        && (resource == null || existing().adminUid == request.auth.uid);
+      allow list: if isSignedIn()
+        && resource.data.adminUid == request.auth.uid;
+      allow create: if isValidId(resellerId)
+        && isSignedIn()
+        && isValidResellerPanel(incoming())
+        && incoming().id == resellerId
+        && incoming().adminUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(resellerId)
+        && isSignedIn()
+        && isValidResellerPanel(incoming())
+        && existing().adminUid == request.auth.uid
+        && incoming().id == existing().id
+        && incoming().adminUid == existing().adminUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'email', 'name', 'passwordHash', 'resellerSlug',
+          'resellerCredits', 'serviceEnabled', 'iptvCode', 'iptvKey', 'updatedAt'
+        ]);
+      allow delete: if isValidId(resellerId)
+        && isSignedIn()
+        && existing().adminUid == request.auth.uid;
+    }
+
+    match /revendedores/{uid} {
+      allow get: if isValidId(uid) && (
+        (request.auth != null && request.auth.uid == uid) ||
+        (isSignedIn() && (resource == null || existing().adminUid == request.auth.uid)) ||
+        isAdmin()
+      );
+      allow list: if isBootstrappedAdminEmail()
+        || (isSignedIn() && resource.data.adminUid == request.auth.uid);
+      allow create: if isValidId(uid)
+        && isSignedIn()
+        && isValidRevendedor(incoming())
+        && incoming().uid == uid
+        && incoming().adminUid == request.auth.uid
+        && incoming().esAdmin == false
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(uid)
+        && isValidRevendedor(incoming())
+        && incoming().uid == existing().uid
+        && incoming().adminUid == existing().adminUid
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin() ||
+          (isSignedIn()
+            && existing().adminUid == request.auth.uid
+            && incoming().esAdmin == existing().esAdmin
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'nombre', 'correo', 'creditos', 'demosHoy', 'activo', 'esAdmin', 'resellerSlug', 'updatedAt'
+            ])) ||
+          (request.auth != null
+            && request.auth.uid == uid
+            && isActiveReseller()
+            && incoming().esAdmin == existing().esAdmin
+            && incoming().creditos <= existing().creditos
+            && incoming().demosHoy >= existing().demosHoy
+            && incoming().diff(existing()).affectedKeys().hasOnly(['creditos', 'demosHoy', 'updatedAt']))
+        );
+      allow delete: if isValidId(uid)
+        && ((isSignedIn() && existing().adminUid == request.auth.uid) || isAdmin());
+    }
+
+    match /clientes/{clienteId} {
+      allow get: if isValidId(clienteId) && (
+        isAdmin() ||
+        ((isSignedIn() || isActiveReseller()) && (resource == null || existing().ownerUid == request.auth.uid))
+      );
+      allow list: if isBootstrappedAdminEmail()
+        || (request.auth != null && resource.data.ownerUid == request.auth.uid);
+      allow create: if isValidId(clienteId)
+        && (isSignedIn() || isActiveReseller())
+        && isValidClienteIptv(incoming())
+        && incoming().id == clienteId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(clienteId)
+        && (isAdmin() || ((isSignedIn() || isActiveReseller()) && existing().ownerUid == request.auth.uid))
+        && isValidClienteIptv(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'usuario', 'token', 'paquete', 'adultEnabled', 'aliasUsuarios', 'activo', 'venceEn', 'updatedAt'
+        ]);
+      allow delete: if isValidId(clienteId) && (
+        isAdmin() ||
+        ((isSignedIn() || isActiveReseller()) && existing().ownerUid == request.auth.uid)
+      );
+    }
+
+    match /m3u_tokens/{tokenId} {
+      allow get: if isValidId(tokenId);
+      allow list: if isBootstrappedAdminEmail()
+        || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isValidId(tokenId)
+        && (isSignedIn() || isActiveReseller())
+        && isValidM3uToken(incoming())
+        && incoming().token == tokenId
+        && incoming().ownerUid == request.auth.uid;
+      allow update: if isValidId(tokenId)
+        && (isAdmin() || ((isSignedIn() || isActiveReseller()) && existing().ownerUid == request.auth.uid))
+        && isValidM3uToken(incoming())
+        && incoming().token == existing().token
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'clienteId', 'usuario', 'aliasUsuarios', 'paquete', 'adultEnabled', 'activo', 'venceEn',
+          'assignedChannelIds', 'assignedCountryCodes', 'assignedGenres', 'allCatalogAssigned', 'updatedAt'
+        ]);
+      allow delete: if isValidId(tokenId) && (
+        isAdmin() ||
+        ((isSignedIn() || isActiveReseller()) && existing().ownerUid == request.auth.uid)
+      );
+    }
+
+    match /paquetes/{paqueteId} {
+      allow get: if isValidId(paqueteId)
+        && isSignedIn()
+        && (resource == null || existing().ownerUid == request.auth.uid || existing().activo == true || isAdmin());
+      allow list: if isBootstrappedAdminEmail()
+        || (isSignedIn() && (resource.data.ownerUid == request.auth.uid || resource.data.activo == true));
+      allow create: if isValidId(paqueteId)
+        && (isActiveReseller() || isAdmin())
+        && isValidPaquete(incoming())
+        && incoming().id == paqueteId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(paqueteId)
+        && (isActiveReseller() || isAdmin())
+        && isValidPaquete(incoming())
+        && (existing().ownerUid == request.auth.uid || isAdmin())
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'ownerName', 'resellerSlug', 'nombre', 'descripcion',
+          'precio', 'dias', 'paqueteBase', 'creditos', 'canales', 'activo', 'updatedAt'
+        ]);
+      allow delete: if isValidId(paqueteId)
+        && (isActiveReseller() || isAdmin())
+        && (existing().ownerUid == request.auth.uid || isAdmin());
+    }
+
+    match /iptv_devices/{deviceId} {
+      allow get: if isValidId(deviceId) && (
+        isAdmin() ||
+        isOwner(existing().userId) ||
+        (isActiveReseller() && (resource == null || existing().ownerUid == request.auth.uid))
+      );
+      allow list: if isBootstrappedAdminEmail()
+        || (isSignedIn() && resource.data.userId == request.auth.uid)
+        || (isActiveReseller() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isValidId(deviceId)
+        && (isAdmin() || isSignedIn() || isActiveReseller())
+        && isValidIptvDevice(incoming())
+        && incoming().id == deviceId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && (isAdmin() || isActiveReseller() || incoming().userId == request.auth.uid);
+      allow update: if isValidId(deviceId)
+        && isValidIptvDevice(incoming())
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && (isAdmin() || isOwner(existing().userId) || (isActiveReseller() && existing().ownerUid == request.auth.uid))
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'deviceName', 'brand', 'appName', 'deviceIdentifier',
+          'filterGenre', 'filterCountry', 'lastSyncAt', 'status', 'updatedAt'
+        ]);
+      allow delete: if isValidId(deviceId) && (
+        isAdmin() ||
+        isOwner(existing().userId) ||
+        (isActiveReseller() && existing().ownerUid == request.auth.uid)
+      );
+    }
+
+    match /support_tickets/{ticketId} {
+      allow get: if isValidId(ticketId) && (
+        isAdmin() ||
+        (isSignedIn() && (resource == null || existing().userId == request.auth.uid))
+      );
+      allow list: if isBootstrappedAdminEmail()
+        || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isValidId(ticketId)
+        && isSignedIn()
+        && isValidSupportTicket(incoming())
+        && incoming().id == ticketId
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(ticketId)
+        && isAdmin()
+        && isValidSupportTicket(incoming())
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'adminNote', 'resolvedAt', 'updatedAt'
+        ]);
+      allow delete: if isValidId(ticketId) && isAdmin();
+    }
+
+    match /canales/{canalId} {
+      allow get: if isValidId(canalId) && (
+        isAdmin() ||
+        resource == null ||
+        existing().isActive == true ||
+        existing().activo == true ||
+        existing().url is string ||
+        existing().streamUrl is string
+      );
+      allow list: if isBootstrappedAdminEmail()
+        || resource.data.isActive == true
+        || resource.data.activo == true
+        || resource.data.url is string
+        || resource.data.streamUrl is string;
+      allow create: if isValidId(canalId)
+        && isAdmin()
+        && isValidCanal(incoming())
+        && incoming().id == canalId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(canalId)
+        && isAdmin()
+        && isValidCanal(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(canalId) && isAdmin();
+    }
+
+    match /custom_channels/{channelId} {
+      allow get: if isValidId(channelId) && (
+        isAdmin() ||
+        resource == null ||
+        existing().isActive == true
+      );
+      allow list: if isBootstrappedAdminEmail()
+        || resource.data.isActive == true;
+      allow create: if isValidId(channelId)
+        && isAdmin()
+        && isValidCustomChannel(incoming())
+        && incoming().id == channelId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(channelId)
+        && isAdmin()
+        && isValidCustomChannel(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(channelId) && isAdmin();
+    }
+
+    match /reseller_orders/{orderId} {
+      allow get: if isValidId(orderId) && (
+        isAdmin() ||
+        (isActiveReseller() && (resource == null || existing().resellerId == request.auth.uid))
+      );
+      allow list: if isBootstrappedAdminEmail()
+        || (isActiveReseller() && resource.data.resellerId == request.auth.uid);
+      allow create: if isValidId(orderId)
+        && (isAdmin() || (isActiveReseller() && incoming().resellerId == request.auth.uid))
+        && isValidResellerOrder(incoming())
+        && incoming().id == orderId
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(orderId)
+        && isAdmin()
+        && isValidResellerOrder(incoming())
+        && incoming().id == existing().id
+        && incoming().resellerId == existing().resellerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'approvedAt', 'updatedAt'
+        ]);
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    match /reseller_ledger/{ledgerId} {
+      allow get: if isValidId(ledgerId) && (
+        isAdmin() ||
+        (isActiveReseller() && (resource == null || existing().resellerId == request.auth.uid))
+      );
+      allow list: if isBootstrappedAdminEmail()
+        || (isActiveReseller() && resource.data.resellerId == request.auth.uid);
+      allow create: if isValidId(ledgerId)
+        && (isAdmin() || (isActiveReseller() && incoming().resellerId == request.auth.uid))
+        && isValidResellerLedger(incoming())
+        && incoming().id == ledgerId
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(ledgerId) && isAdmin();
+    }
+
+    match /plugins_config/{pluginId} {
+      allow get: if isValidId(pluginId) && (
+        isAdmin() ||
+        ((isSignedIn() || isActiveReseller()) && (resource == null || existing().enabled == true || existing().enabled == false))
+      );
+      allow list: if isBootstrappedAdminEmail()
+        || ((isSignedIn() || isActiveReseller()) && resource.data.enabled == true);
+      allow create: if isValidId(pluginId)
+        && isAdmin()
+        && isValidPluginConfig(incoming())
+        && incoming().id == pluginId;
+      allow update: if isValidId(pluginId)
+        && isAdmin()
+        && isValidPluginConfig(incoming())
+        && incoming().id == existing().id;
+      allow delete: if isValidId(pluginId) && isAdmin();
+    }
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if false;
+      allow write: if false;
+    }
+
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, write: if false;
+    }
+  }
+}

@@ -1,0 +1,420 @@
+{
+  "entities": {
+    "UserPreference": {
+      "title": "UserPreference",
+      "description": "Per-user playback preferences synced for authenticated users.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Owner Firebase UID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "preferredCountry": {
+          "type": "string",
+          "description": "Default country code.",
+          "maxLength": 8,
+          "pattern": "^[A-Z]{2}$"
+        },
+        "preferredQuality": {
+          "type": "string",
+          "enum": ["auto", "1080p", "720p"],
+          "description": "Preferred stream quality."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp."
+        }
+      },
+      "required": ["uid", "preferredCountry", "preferredQuality", "updatedAt"]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Server-managed administrator role marker.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "createdAt"]
+    },
+    "AppUser": {
+      "title": "AppUser",
+      "description": "GlobalVision TV user profile, plan, assigned channel scopes, and demo state stored in Firestore.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "recoveryEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "authProvider": { "type": "string", "enum": ["email", "google", "both"] },
+        "role": { "type": "string", "enum": ["admin", "reseller", "user"] },
+        "serviceEnabled": { "type": "boolean" },
+        "adultEnabled": { "type": "boolean" },
+        "superPremiumEnabled": { "type": "boolean" },
+        "planTier": { "type": "string", "enum": ["basico", "estandar", "full_futbol", "vip_total"] },
+        "requestedPlan": { "type": "string", "maxLength": 32 },
+        "requestedPackages": { "type": "array" },
+        "loadedPackageIds": { "type": "array" },
+        "assignedChannelIds": { "type": "array" },
+        "assignedCountryCodes": { "type": "array" },
+        "assignedGenres": { "type": "array" },
+        "allCatalogAssigned": { "type": "boolean" },
+        "favoriteChannelIds": { "type": "array" },
+        "iptvCode": { "type": "string", "maxLength": 64 },
+        "iptvKey": { "type": "string", "maxLength": 64 },
+        "adultPin": { "type": "string", "maxLength": 16 },
+        "hasPin": { "type": "boolean" },
+        "isDemo": { "type": "boolean" },
+        "demoExpiresAt": { "type": "string", "maxLength": 64 },
+        "demoDeviceType": { "type": "string", "maxLength": 32 },
+        "demoBrand": { "type": "string", "maxLength": 120 },
+        "demoApp": { "type": "string", "maxLength": 120 },
+        "resellerSlug": { "type": "string", "maxLength": 80 },
+        "resellerCredits": { "type": "integer" },
+        "createdByResellerId": { "type": "string", "maxLength": 128 },
+        "serviceExpiresAt": { "type": "string", "maxLength": 64 },
+        "accountDeviceScope": { "type": "string", "maxLength": 32 },
+        "lastLoginAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid", "email", "recoveryEmail", "name", "authProvider", "role",
+        "serviceEnabled", "adultEnabled", "superPremiumEnabled", "planTier",
+        "requestedPackages", "loadedPackageIds", "assignedChannelIds",
+        "assignedCountryCodes", "assignedGenres", "allCatalogAssigned",
+        "favoriteChannelIds", "hasPin", "isDemo", "resellerCredits",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "ResellerPanelSync": {
+      "title": "ResellerPanelSync",
+      "description": "Per-user Google-authenticated Firestore sync record for reseller panels owned by adminUid.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "adminUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "name": { "type": "string", "maxLength": 120 },
+        "passwordHash": { "type": "string", "maxLength": 256 },
+        "resellerSlug": { "type": "string", "maxLength": 80, "pattern": "^[a-z0-9\\-]+$" },
+        "resellerCredits": { "type": "integer" },
+        "serviceEnabled": { "type": "boolean" },
+        "iptvCode": { "type": "string", "maxLength": 64 },
+        "iptvKey": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "adminUid", "email", "name", "passwordHash", "resellerSlug",
+        "resellerCredits", "serviceEnabled", "iptvCode", "iptvKey", "createdAt", "updatedAt"
+      ]
+    },
+    "Revendedor": {
+      "title": "Revendedor",
+      "description": "Reseller account managed by its owner and authenticated with Firebase Email/Password.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "adminUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nombre": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "correo": { "type": "string", "format": "email", "minLength": 5, "maxLength": 254 },
+        "creditos": { "type": "integer" },
+        "demosHoy": { "type": "integer" },
+        "activo": { "type": "boolean" },
+        "esAdmin": { "type": "boolean" },
+        "resellerSlug": { "type": "string", "minLength": 3, "maxLength": 80, "pattern": "^[a-z0-9\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid", "adminUid", "nombre", "correo", "creditos",
+        "demosHoy", "activo", "esAdmin", "resellerSlug", "createdAt", "updatedAt"
+      ]
+    },
+    "ClienteIptv": {
+      "title": "ClienteIptv",
+      "description": "IPTV client subscription record for /lista and /lista.m3u playlist delivery.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "usuario": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "token": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "paquete": { "type": "string", "enum": ["Standar", "Clasico", "Premium", "Premiun", "Basico", "Full", "Deportes"] },
+        "adultEnabled": { "type": "boolean" },
+        "aliasUsuarios": { "type": "array" },
+        "activo": { "type": "boolean" },
+        "venceEn": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "usuario", "token", "paquete", "activo", "venceEn", "createdAt", "updatedAt"]
+    },
+    "Paquete": {
+      "title": "Paquete",
+      "description": "IPTV package definition (with price and days) owned by ownerUid (admin or reseller).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerName": { "type": "string", "maxLength": 120 },
+        "resellerSlug": { "type": "string", "maxLength": 80 },
+        "nombre": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "descripcion": { "type": "string", "maxLength": 500 },
+        "precio": { "type": "number" },
+        "dias": { "type": "integer" },
+        "paqueteBase": { "type": "string", "enum": ["Standar", "Clasico", "Premium", "Premiun", "Basico", "Full", "Deportes"] },
+        "creditos": { "type": "integer" },
+        "canales": { "type": "array" },
+        "activo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "nombre", "activo", "createdAt", "updatedAt"]
+    },
+    "IptvDevice": {
+      "title": "IptvDevice",
+      "description": "Linked Smart TV or mobile/PC IPTV device.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "brand": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "appName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "deviceIdentifier": { "type": "string", "maxLength": 128 },
+        "filterGenre": { "type": "string", "maxLength": 80 },
+        "filterCountry": { "type": "string", "maxLength": 16 },
+        "lastSyncAt": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "ownerUid", "deviceName", "brand", "appName", "status", "createdAt", "updatedAt"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "User channel playback support ticket.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "maxLength": 120 },
+        "userEmail": { "type": "string", "maxLength": 254 },
+        "channelId": { "type": "string", "maxLength": 128 },
+        "channelName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "issueType": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["open", "resolved"] },
+        "adminNote": { "type": "string", "maxLength": 500 },
+        "resolvedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "userName", "userEmail", "channelName", "issueType", "description", "status", "adminNote", "createdAt", "updatedAt"]
+    },
+    "CustomChannel": {
+      "title": "CustomChannel",
+      "description": "Admin-managed custom channel or M3U import item stored in Firestore.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "channelNumber": { "type": "integer" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "shortCode": { "type": "string", "maxLength": 16 },
+        "countryCode": { "type": "string", "maxLength": 8 },
+        "category": { "type": "string", "enum": ["open", "premium", "football", "mexican_movies", "adult"] },
+        "quality": { "type": "string", "enum": ["10K", "8K", "4K", "FHD", "HD", "SD"] },
+        "currentProgram": { "type": "string", "maxLength": 200 },
+        "nextProgram": { "type": "string", "maxLength": 200 },
+        "accentColor": { "type": "string", "maxLength": 32 },
+        "streamUrl": { "type": "string", "maxLength": 1000 },
+        "genre": { "type": "string", "maxLength": 80 },
+        "language": { "type": "string", "maxLength": 80 },
+        "mediaType": { "type": "string", "enum": ["live", "vod"] },
+        "logoUrl": { "type": "string", "maxLength": 500 },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "channelNumber", "name", "shortCode", "countryCode", "category", "quality", "currentProgram", "nextProgram", "accentColor", "streamUrl", "isActive", "createdAt", "updatedAt"]
+    },
+    "ResellerOrder": {
+      "title": "ResellerOrder",
+      "description": "Reseller credit pack order request.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "resellerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "resellerName": { "type": "string", "maxLength": 120 },
+        "resellerEmail": { "type": "string", "maxLength": 254 },
+        "packId": { "type": "string", "maxLength": 64 },
+        "baseCredits": { "type": "integer" },
+        "bonusCredits": { "type": "integer" },
+        "totalCredits": { "type": "integer" },
+        "priceAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "paymentNote": { "type": "string", "maxLength": 500 },
+        "approvedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "resellerId", "resellerName", "resellerEmail", "packId", "baseCredits", "bonusCredits", "totalCredits", "priceAmount", "status", "paymentNote", "createdAt", "updatedAt"]
+    },
+    "ResellerLedger": {
+      "title": "ResellerLedger",
+      "description": "Credit ledger movement for a reseller.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "resellerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "delta": { "type": "integer" },
+        "balanceAfter": { "type": "integer" },
+        "actionType": { "type": "string", "maxLength": 64 },
+        "targetUserId": { "type": "string", "maxLength": 128 },
+        "targetUserEmail": { "type": "string", "maxLength": 254 },
+        "description": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "resellerId", "delta", "balanceAfter", "actionType", "description", "createdAt"]
+    },
+    "Canal": {
+      "title": "Canal",
+      "description": "Public TV channel entry stored in Firestore /canales for IPTV M3U playlists.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nombre": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "url": { "type": "string", "maxLength": 1000 },
+        "streamUrl": { "type": "string", "maxLength": 1000 },
+        "grupo": { "type": "string", "maxLength": 80 },
+        "genre": { "type": "string", "maxLength": 80 },
+        "categoria": { "type": "string", "maxLength": 64 },
+        "category": { "type": "string", "maxLength": 64 },
+        "paquete": { "type": "string", "maxLength": 32 },
+        "packageTier": { "type": "string", "maxLength": 32 },
+        "logo": { "type": "string", "maxLength": 500 },
+        "logoUrl": { "type": "string", "maxLength": 500 },
+        "tvgId": { "type": "string", "maxLength": 128 },
+        "pais": { "type": "string", "maxLength": 16 },
+        "countryCode": { "type": "string", "maxLength": 16 },
+        "orden": { "type": "integer" },
+        "channelNumber": { "type": "integer" },
+        "activo": { "type": "boolean" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "M3uToken": {
+      "title": "M3uToken",
+      "description": "Bearer-token keyed IPTV playlist credential lookup document (no PII).",
+      "type": "object",
+      "properties": {
+        "token": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clienteId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "usuario": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "aliasUsuarios": { "type": "array" },
+        "paquete": { "type": "string", "enum": ["Standar", "Clasico", "Premium", "Premiun", "Basico", "Full", "Deportes"] },
+        "adultEnabled": { "type": "boolean" },
+        "activo": { "type": "boolean" },
+        "venceEn": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["token", "ownerUid", "usuario", "paquete", "activo", "venceEn", "updatedAt"]
+    },
+    "PluginConfig": {
+      "title": "PluginConfig",
+      "description": "Player plugin configuration toggle.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 120 },
+        "pluginType": { "type": "string", "enum": ["codec", "audio_eq", "proxy", "m3u_importer", "pip"] },
+        "description": { "type": "string", "maxLength": 500 },
+        "sourceUrl": { "type": "string", "maxLength": 500 },
+        "enabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "pluginType", "description", "sourceUrl", "enabled", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/user_preferences/{userId}": {
+      "schema": { "$ref": "#/entities/UserPreference" },
+      "description": "User playback preferences owned strictly by userId."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Read-only admin verification marker."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/AppUser" },
+      "description": "GlobalVision TV user accounts, demos, plans, and channel assignments."
+    },
+    "/reseller_panels/{resellerId}": {
+      "schema": { "$ref": "#/entities/ResellerPanelSync" },
+      "description": "Per-user synchronization mirror for reseller panels owned by adminUid."
+    },
+    "/revendedores/{uid}": {
+      "schema": { "$ref": "#/entities/Revendedor" },
+      "description": "Reseller accounts managed by their owner adminUid."
+    },
+    "/clientes/{clienteId}": {
+      "schema": { "$ref": "#/entities/ClienteIptv" },
+      "description": "IPTV client subscriptions owned strictly by ownerUid."
+    },
+    "/m3u_tokens/{tokenId}": {
+      "schema": { "$ref": "#/entities/M3uToken" },
+      "description": "Token-indexed IPTV playlist access verification records (get by exact secret token only)."
+    },
+    "/paquetes/{paqueteId}": {
+      "schema": { "$ref": "#/entities/Paquete" },
+      "description": "IPTV packages owned strictly by ownerUid."
+    },
+    "/iptv_devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/IptvDevice" },
+      "description": "Linked Smart TV and mobile/PC IPTV devices."
+    },
+    "/support_tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Channel support tickets."
+    },
+    "/canales/{canalId}": {
+      "schema": { "$ref": "#/entities/Canal" },
+      "description": "IPTV channel catalog entries served by /lista.m3u."
+    },
+    "/custom_channels/{channelId}": {
+      "schema": { "$ref": "#/entities/CustomChannel" },
+      "description": "Admin-managed custom channels and imported M3U entries."
+    },
+    "/reseller_orders/{orderId}": {
+      "schema": { "$ref": "#/entities/ResellerOrder" },
+      "description": "Reseller credit purchase orders."
+    },
+    "/reseller_ledger/{ledgerId}": {
+      "schema": { "$ref": "#/entities/ResellerLedger" },
+      "description": "Reseller credit ledger entries."
+    },
+    "/plugins_config/{pluginId}": {
+      "schema": { "$ref": "#/entities/PluginConfig" },
+      "description": "Playback plugin configuration."
+    }
+  }
+}
